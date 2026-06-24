@@ -123,6 +123,16 @@
       "aliases": ["単体テスト", "ユニットテスト", "単体テストの考え方使い方", "Unit Testing", "テストの考え方", "Khorikov", "unit-testing"]
     },
     {
+      "slug": "readable-code",
+      "file": "pages/design/readable-code.html",
+      "shelf": "design",
+      "title": "リーダブルコード",
+      "book": "リーダブルコード（オライリー）",
+      "cat": "Readability / Clean Code",
+      "tags": ["命名", "コメント", "制御フロー", "リファクタリング"],
+      "aliases": ["リーダブルコード", "リーダブル", "readable code", "The Art of Readable Code", "読みやすいコード", "命名", "可読性", "クリーンコード", "readable-code"]
+    },
+    {
       "slug": "aws-lambda",
       "file": "pages/infra/aws-lambda.html",
       "shelf": "infra",
