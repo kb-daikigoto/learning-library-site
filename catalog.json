@@ -103,6 +103,16 @@
       "aliases": ["Relay", "リレー", "Connections", "コネクション", "カーソルページネーション", "ページネーション", "pageInfo", "edges node", "relay-connections"]
     },
     {
+      "slug": "graphql-federation",
+      "file": "pages/backend/graphql-federation.html",
+      "shelf": "backend",
+      "title": "GraphQL Federation",
+      "book": "Apollo Federation v2（公式ドキュメント）",
+      "cat": "GraphQL / Architecture",
+      "tags": ["サブグラフ", "@key", "エンティティ", "スーパーグラフ"],
+      "aliases": ["Federation", "フェデレーション", "GraphQL Federation", "Apollo Federation", "サブグラフ", "スーパーグラフ", "supergraph", "subgraph", "graphql-federation"]
+    },
+    {
       "slug": "software-design",
       "file": "pages/design/software-design.html",
       "shelf": "design",

@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GraphQL Federation ― 1つのグラフを分けて統べる</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Murecho:wght@400;500;600;700&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f7f5fc;--bg2:#eeeafb;--card:#ffffff;--ink:#1f1a2e;--soft:#544c68;--dim:#877e9c;
+  --line:#e4ddf3;--line2:#d2c7ec;
+  --accent:#6f4fd8;--accent-deep:#5334c4;--accent-soft:#ece7fd;
+  --teal:#0f9d8c;--teal-soft:#d9f3ef;
+  --amber:#c98a14;--amber-soft:#fbf1da;
+  --code-bg:#1c1830;--code-ink:#ece7f7;
+  --sans:'Murecho',system-ui,sans-serif;--mono:'Fira Code',ui-monospace,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);color:var(--ink);background:var(--bg);line-height:1.85;font-size:16px;
+  -webkit-font-smoothing:antialiased;letter-spacing:.005em;
+  background-image:
+    radial-gradient(circle at 12% 6%,rgba(111,79,216,.06),transparent 42%),
+    radial-gradient(circle at 88% 4%,rgba(15,157,140,.05),transparent 38%),
+    radial-gradient(#ddd3f2 .7px,transparent .7px);
+  background-size:auto,auto,24px 24px;
+  background-attachment:fixed;}
+
+#bar{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--accent),var(--teal));z-index:200;transition:width .1s linear;}
+
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,40px);display:grid;grid-template-columns:248px 1fr;gap:44px;}
+@media(max-width:920px){.wrap{grid-template-columns:1fr;}.toc{display:none!important;}}
+
+.toc{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;padding:32px 0 40px;}
+.toc .tt{font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--dim);text-transform:uppercase;margin-bottom:14px;}
+.toc a{display:flex;gap:9px;align-items:baseline;text-decoration:none;color:var(--soft);font-size:13px;padding:5px 10px;border-radius:8px;border-left:2px solid transparent;transition:.14s;line-height:1.5;}
+.toc a .n{font-family:var(--mono);font-size:11px;color:var(--dim);flex:0 0 auto;}
+.toc a:hover{background:var(--bg2);color:var(--ink);}
+.toc a.on{background:var(--accent-soft);color:var(--accent-deep);border-left-color:var(--accent);font-weight:600;}
+.toc a.on .n{color:var(--accent);}
+
+main{padding:0 0 120px;min-width:0;}
+
+.hero{padding:54px 0 30px;border-bottom:1px solid var(--line);}
+.badge{display:inline-flex;align-items:center;gap:7px;font-family:var(--mono);font-size:11px;letter-spacing:.1em;
+  background:var(--accent-soft);color:var(--accent-deep);padding:5px 12px;border-radius:20px;text-transform:uppercase;}
+.kicker{font-family:var(--mono);font-size:13px;color:var(--teal);margin-top:18px;letter-spacing:.04em;}
+h1{font-size:clamp(28px,5vw,46px);line-height:1.18;font-weight:700;margin:8px 0 0;letter-spacing:.01em;}
+.lede{font-size:17px;color:var(--soft);margin-top:18px;max-width:700px;}
+.meta{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px;}
+.chip{font-family:var(--mono);font-size:11.5px;color:var(--soft);background:var(--card);border:1px solid var(--line);padding:5px 11px;border-radius:7px;}
+.chip b{color:var(--accent-deep);}
+
+section{padding-top:52px;scroll-margin-top:18px;}
+.sec-no{font-family:var(--mono);font-size:13px;color:var(--accent);letter-spacing:.12em;}
+h2{font-size:clamp(21px,3.4vw,28px);font-weight:700;line-height:1.3;margin:6px 0 0;}
+h3{font-size:18px;font-weight:600;margin:30px 0 0;color:var(--ink);}
+p{margin-top:15px;color:var(--soft);}
+p strong,li strong{color:var(--ink);font-weight:600;}
+a.ext{color:var(--accent-deep);text-decoration:underline;text-underline-offset:2px;}
+ul,ol{margin-top:14px;padding-left:22px;color:var(--soft);}
+li{margin-top:7px;}
+code.ic{font-family:var(--mono);font-size:.86em;background:var(--bg2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:var(--accent-deep);}
+
+.tldr{margin-top:22px;background:linear-gradient(180deg,var(--teal-soft),#fff);border:1px solid var(--line2);border-left:4px solid var(--teal);border-radius:10px;padding:15px 18px;}
+.tldr .lab{font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--teal);text-transform:uppercase;}
+.tldr p{margin-top:5px;color:var(--ink);font-weight:500;}
+
+.call{margin-top:20px;border-radius:10px;padding:14px 17px 14px 16px;border:1px solid var(--line);border-left-width:4px;background:var(--card);}
+.call .h{font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;display:flex;align-items:center;gap:7px;}
+.call p{margin-top:6px;font-size:14.5px;color:var(--soft);}
+.call.why{border-left-color:#6f5ad6;background:#f3f0fd;}.call.why .h{color:#5742bf;}
+.call.point{border-left-color:var(--accent);background:var(--accent-soft);}.call.point .h{color:var(--accent-deep);}
+.call.tip{border-left-color:var(--teal);background:var(--teal-soft);}.call.tip .h{color:#0a6e6e;}
+.call.warn{border-left-color:var(--amber);background:var(--amber-soft);}.call.warn .h{color:#9a6a0c;}
+.call.danger{border-left-color:#cf3b2c;background:#fce4e1;}.call.danger .h{color:#a92b1e;}
+
+.code{margin-top:20px;background:var(--code-bg);border-radius:11px;overflow:hidden;border:1px solid #000;}
+.code .top{display:flex;align-items:center;justify-content:space-between;padding:8px 13px;background:rgba(255,255,255,.04);border-bottom:1px solid rgba(255,255,255,.08);}
+.code .fn{font-family:var(--mono);font-size:11.5px;color:#b8abd6;letter-spacing:.03em;}
+.code .cp{font-family:var(--mono);font-size:11px;color:#b8abd6;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.13);
+  border-radius:6px;padding:3px 10px;cursor:pointer;transition:.14s;}
+.code .cp:hover{background:rgba(255,255,255,.16);color:#fff;}
+.code pre{margin:0;padding:15px 17px;overflow-x:auto;}
+.code code{font-family:var(--mono);font-size:13px;line-height:1.72;color:var(--code-ink);white-space:pre;}
+.t-k{color:#c6a4ff;}   /* keyword */
+.t-t{color:#7fd6c9;}   /* type */
+.t-s{color:#e6c98a;}   /* string */
+.t-c{color:#8478a0;font-style:italic;} /* comment */
+.t-f{color:#9bb8ff;}   /* field/func */
+.t-n{color:#f0a6c8;}   /* number/const */
+.t-d{color:#ffab73;}   /* directive */
+
+.tbl{margin-top:22px;overflow-x:auto;border:1px solid var(--line);border-radius:10px;}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:520px;}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top;}
+th{background:var(--bg2);font-weight:600;font-size:12.5px;color:var(--ink);font-family:var(--mono);letter-spacing:.02em;}
+tr:last-child td{border-bottom:none;}
+td code{font-family:var(--mono);font-size:12.5px;color:var(--accent-deep);}
+
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:13px;margin-top:20px;}
+.cd{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:15px 16px;}
+.cd .ti{font-weight:600;font-size:14.5px;display:flex;align-items:center;gap:8px;}
+.cd .ti .dot{width:9px;height:9px;border-radius:3px;flex:0 0 auto;}
+.cd p{margin-top:7px;font-size:13.5px;}
+
+.fig{margin-top:24px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 16px;text-align:center;}
+.fig svg{max-width:100%;height:auto;}
+.fig figcaption{font-family:var(--mono);font-size:11.5px;color:var(--dim);margin-top:12px;}
+
+.gloss{margin-top:18px;display:grid;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;}
+.gloss div{padding:12px 16px;border-bottom:1px solid var(--line);background:var(--card);}
+.gloss div:last-child{border-bottom:none;}
+.gloss dt{font-family:var(--mono);font-size:13px;color:var(--accent-deep);font-weight:600;}
+.gloss dd{margin-top:3px;font-size:14px;color:var(--soft);}
+
+.cheat{margin-top:22px;background:linear-gradient(180deg,#fff,var(--bg2));border:1px dashed var(--line2);border-radius:12px;padding:20px 22px;}
+.cheat h3{margin-top:0;}
+.cheat ul{list-style:none;padding:0;margin-top:14px;}
+.cheat li{margin-top:9px;padding-left:24px;position:relative;font-size:14px;color:var(--soft);}
+.cheat li::before{content:"▸";position:absolute;left:4px;color:var(--accent);}
+.cheat li b{color:var(--ink);}
+
+footer{margin-top:64px;padding-top:24px;border-top:1px solid var(--line);font-size:13px;color:var(--dim);}
+footer .note{font-family:var(--mono);font-size:11.5px;line-height:1.7;}
+
+#top{position:fixed;right:22px;bottom:22px;width:44px;height:44px;border-radius:50%;background:var(--accent);color:#fff;
+  display:flex;align-items:center;justify-content:center;text-decoration:none;box-shadow:0 6px 18px rgba(111,79,216,.4);
+  opacity:0;pointer-events:none;transition:.22s;z-index:120;font-size:19px;}
+#top.show{opacity:1;pointer-events:auto;}
+#top:hover{background:var(--accent-deep);}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+
+<div class="wrap">
+  <nav class="toc">
+    <div class="tt">目次</div>
+    <div id="toclist"></div>
+  </nav>
+
+  <main>
+    <div class="hero">
+      <span class="badge">◆ GraphQL / Architecture</span>
+      <div class="kicker">Apollo Federation — 分割されたグラフを1枚に束ねる</div>
+      <h1>GraphQL Federation<br>1つのグラフを分けて統べる</h1>
+      <p class="lede">1本の巨大なGraphQLスキーマを、チームごとの小さなサービス（サブグラフ）に割り、それをクライアントからは「1枚の大きなグラフ」に見せる技術がFederationです。なぜ分けるのか、どうやって別々のサービスに散った型を1つに縫い合わせるのか ―― <code class="ic">@key</code>・エンティティ・参照リゾルバ・クエリプランを理屈から追います。</p>
+      <div class="meta">
+        <span class="chip">出典 <b>Apollo Federation v2 / 公式ドキュメント</b></span>
+        <span class="chip">レベル <b>中級 → 中上級</b></span>
+        <span class="chip">前提 <b>GraphQL 基礎・スキーマ/リゾルバ</b></span>
+        <span class="chip">読了 <b>約18分</b></span>
+      </div>
+    </div>
+
+    <!-- 01 -->
+    <section id="s1">
+      <div class="sec-no">01</div>
+      <h2>なぜ分けるのか ― モノリシックなグラフの限界</h2>
+      <div class="tldr"><div class="lab">一言でいうと</div>
+        <p>GraphQLの利点は「クライアントから見て1つのグラフ」。だが実装まで1つの巨大サーバにすると、全チームが同じスキーマ・同じデプロイを奪い合う<strong>ボトルネック</strong>になる。Federationは「見た目は1枚・実装は分割」を両立させる。</p></div>
+
+      <p>GraphQLの最大の魅力は、クライアントが <strong>1つのエンドポイント</strong>に対して欲しいものを宣言的に問い合わせられることです。ユーザー・商品・レビューがまたがるデータも、1回のクエリで自然に取れます。</p>
+
+      <p>ところが組織が大きくなると、この「1つのグラフ」を<strong>1つのサーバ＝1つのスキーマ＝1つのデプロイ</strong>で支えるのが辛くなります。</p>
+
+      <div class="cards">
+        <div class="cd"><div class="ti"><span class="dot" style="background:#cf3b2c"></span>デプロイの奪い合い</div>
+          <p>全チームが同じスキーマファイル・同じサーバに相乗り。誰かのマージ待ち・リリース調整が常態化する。</p></div>
+        <div class="cd"><div class="ti"><span class="dot" style="background:#cf3b2c"></span>所有権が曖昧</div>
+          <p><code>User</code>型はどのチームのもの？ フィールドが増えるたびに責任範囲が滲む。</p></div>
+        <div class="cd"><div class="ti"><span class="dot" style="background:#c98a14"></span>スケールの粒度が粗い</div>
+          <p>レビュー機能だけ負荷が高くても、モノリス全体をスケールするしかない。</p></div>
+      </div>
+
+      <p>素朴な解決は「サービスごとに別々のGraphQLサーバを立てる」ことですが、それだとクライアントは複数エンドポイントを叩き分けることになり、GraphQL最大の利点（1枚のグラフ）を失います。</p>
+
+      <div class="call why"><div class="h">◑ Federation が狙うもの</div>
+        <p><strong>実装は分割（サービスごと）／体験は統合（1枚のグラフ）</strong>。各チームは自分のサブグラフを独立に開発・デプロイし、それらを機械的に合成した1枚の<strong>スーパーグラフ</strong>を、クライアントには単一エンドポイントとして見せる。マイクロサービスの独立性と、GraphQLの統一体験を同時に取りに行く発想です。</p></div>
+    </section>
+
+    <!-- 02 -->
+    <section id="s2">
+      <div class="sec-no">02</div>
+      <h2>全体像 ― サブグラフ・スーパーグラフ・ルーター</h2>
+      <div class="tldr"><div class="lab">一言でいうと</div>
+        <p>登場人物は3つ。<strong>サブグラフ</strong>（各サービスの小さなGraphQL）、それらを合成した<strong>スーパーグラフ</strong>（1枚の設計図）、そして受けたクエリを各サブグラフへ振り分ける<strong>ルーター（ゲートウェイ）</strong>。</p></div>
+
+      <figure class="fig">
+        <svg viewBox="0 0 720 320" role="img" aria-label="Federationの全体像">
+          <defs>
+            <marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+              <path d="M0,0 L9,4.5 L0,9 z" fill="#5334c4"/>
+            </marker>
+          </defs>
+          <!-- client -->
+          <rect x="270" y="14" width="180" height="46" rx="10" fill="#ece7fd" stroke="#6f4fd8" stroke-width="1.5"/>
+          <text x="360" y="41" text-anchor="middle" font-family="Fira Code,monospace" font-size="13" fill="#5334c4" font-weight="600">Client（1エンドポイント）</text>
+          <!-- router -->
+          <rect x="250" y="112" width="220" height="58" rx="12" fill="#fff" stroke="#5334c4" stroke-width="2"/>
+          <text x="360" y="137" text-anchor="middle" font-family="Fira Code,monospace" font-size="14" fill="#5334c4" font-weight="600">Router / Gateway</text>
+          <text x="360" y="156" text-anchor="middle" font-family="Fira Code,monospace" font-size="10.5" fill="#877e9c">スーパーグラフを持ち、振り分ける</text>
+          <!-- subgraphs -->
+          <rect x="40" y="240" width="180" height="58" rx="10" fill="#d9f3ef" stroke="#0f9d8c" stroke-width="1.5"/>
+          <text x="130" y="264" text-anchor="middle" font-family="Fira Code,monospace" font-size="12.5" fill="#0a6e6e" font-weight="600">Products 🛍</text>
+          <text x="130" y="282" text-anchor="middle" font-family="Fira Code,monospace" font-size="10" fill="#877e9c">Product 型を所有</text>
+          <rect x="270" y="240" width="180" height="58" rx="10" fill="#d9f3ef" stroke="#0f9d8c" stroke-width="1.5"/>
+          <text x="360" y="264" text-anchor="middle" font-family="Fira Code,monospace" font-size="12.5" fill="#0a6e6e" font-weight="600">Reviews ⭐</text>
+          <text x="360" y="282" text-anchor="middle" font-family="Fira Code,monospace" font-size="10" fill="#877e9c">Review 型を所有</text>
+          <rect x="500" y="240" width="180" height="58" rx="10" fill="#d9f3ef" stroke="#0f9d8c" stroke-width="1.5"/>
+          <text x="590" y="264" text-anchor="middle" font-family="Fira Code,monospace" font-size="12.5" fill="#0a6e6e" font-weight="600">Users 👤</text>
+          <text x="590" y="282" text-anchor="middle" font-family="Fira Code,monospace" font-size="10" fill="#877e9c">User 型を所有</text>
+          <!-- arrows -->
+          <line x1="360" y1="60" x2="360" y2="108" stroke="#5334c4" stroke-width="1.8" marker-end="url(#ar)"/>
+          <line x1="300" y1="170" x2="150" y2="236" stroke="#5334c4" stroke-width="1.6" marker-end="url(#ar)"/>
+          <line x1="360" y1="170" x2="360" y2="236" stroke="#5334c4" stroke-width="1.6" marker-end="url(#ar)"/>
+          <line x1="420" y1="170" x2="570" y2="236" stroke="#5334c4" stroke-width="1.6" marker-end="url(#ar)"/>
+          <text x="215" y="90" text-anchor="middle" font-family="Fira Code,monospace" font-size="10" fill="#877e9c">1つのクエリ</text>
+        </svg>
+        <figcaption>クライアントはルーターだけを見る。ルーターがクエリを分解して各サブグラフに配る</figcaption>
+      </figure>
+
+      <div class="tbl"><table>
+        <tr><th>登場人物</th><th>正体</th><th>誰が持つ</th></tr>
+        <tr><td><strong>サブグラフ</strong><br>(subgraph)</td><td>1サービス＝1つの小さなGraphQLサーバ。自分の型とリゾルバだけを持つ</td><td>各機能チーム</td></tr>
+        <tr><td><strong>スーパーグラフ</strong><br>(supergraph)</td><td>全サブグラフを機械的に合成した1枚の統合スキーマ（設計図）</td><td>合成プロセス／レジストリ</td></tr>
+        <tr><td><strong>ルーター</strong><br>(router / gateway)</td><td>スーパーグラフを読み込み、受けたクエリを各サブグラフへ振り分け、結果を1つに束ねる</td><td>プラットフォームチーム</td></tr>
+      </table></div>
+
+      <div class="call point"><div class="h">● 押さえどころ</div>
+        <p>ルーターは<strong>それ自身はデータを持たない</strong>。持っているのは「どのフィールドがどのサブグラフにあるか」という地図（スーパーグラフ）だけ。実データは必ずどこかのサブグラフが返す。ルーターは交通整理役です。</p></div>
+    </section>
+
+    <!-- 03 -->
+    <section id="s3">
+      <div class="sec-no">03</div>
+      <h2>サブグラフを書く ― @link で Federation 対応にする</h2>
+      <div class="tldr"><div class="lab">一言でいうと</div>
+        <p>サブグラフは普通のGraphQLサーバ。冒頭で <code class="ic">@link</code> して Federation のディレクティブ（<code class="ic">@key</code> など）を有効化するだけで、合成に参加できる。</p></div>
+
+      <p>まずは一番シンプルな Products サブグラフ。Federation v2 では、スキーマの先頭で <code class="ic">@link</code> を宣言し、使うディレクティブを <code class="ic">import</code> します。</p>
+
+      <div class="code"><div class="top"><span class="fn">products/schema.graphql</span><button class="cp">コピー</button></div>
+<pre><code><span class="t-c"># Federation v2 のディレクティブを取り込む宣言</span>
+<span class="t-k">extend</span> <span class="t-k">schema</span>
+  <span class="t-d">@link</span>(<span class="t-f">url</span>: <span class="t-s">"https://specs.apollo.dev/federation/v2.3"</span>,
+        <span class="t-f">import</span>: [<span class="t-s">"@key"</span>, <span class="t-s">"@shareable"</span>])
+
+<span class="t-k">type</span> <span class="t-t">Product</span> <span class="t-d">@key</span>(<span class="t-f">fields</span>: <span class="t-s">"id"</span>) {
+  <span class="t-f">id</span>: <span class="t-t">ID</span>!
+  <span class="t-f">name</span>: <span class="t-t">String</span>!
+  <span class="t-f">price</span>: <span class="t-t">Int</span>!
+}
+
+<span class="t-k">type</span> <span class="t-t">Query</span> {
+  <span class="t-f">product</span>(<span class="t-f">id</span>: <span class="t-t">ID</span>!): <span class="t-t">Product</span>
+  <span class="t-f">products</span>: [<span class="t-t">Product</span>!]!
+}</code></pre></div>
+
+      <p>これはほとんど「ただのGraphQLスキーマ」です。違いは <code class="ic">Product</code> に付いた <code class="ic">@key(fields: "id")</code> の一行だけ。この一行が Federation の心臓部なので、次の節で丁寧に見ます。</p>
+
+      <div class="call tip"><div class="h">◆ 補足</div>
+        <p>各サブグラフは、ルーターと会話するための特別なクエリ <code class="ic">_service { sdl }</code> と <code class="ic">_entities(...)</code> を自動で持つ（フレームワークが生やす）。自分で書く必要はないが、「裏でこの2つが動いている」と知っておくと 07 のクエリプランが腑に落ちる。</p></div>
+    </section>
+
+    <!-- 04 -->
+    <section id="s4">
+      <div class="sec-no">04</div>
+      <h2>エンティティと @key ― 型を分割する鍵</h2>
+      <div class="tldr"><div class="lab">一言でいうと</div>
+        <p><code class="ic">@key</code> が付いた型を<strong>エンティティ</strong>と呼ぶ。<code class="ic">@key</code> は「この型はどのフィールドで一意に識別できるか」を宣言し、<strong>複数のサブグラフが同じ型を分担して持つ</strong>ことを可能にする。Federation の要。</p></div>
+
+      <p>Federation の本質は「1つの型を複数サービスで分けて持てる」ことです。たとえば <code class="ic">Product</code> の基本情報は Products サービスに、レビューは Reviews サービスにあります。両者はどうやって「同じ商品」だと分かるのか？ ―― その答えが <strong>@key</strong> です。</p>
+
+      <p>Reviews サブグラフは、<code class="ic">Product</code> 型を <strong>「idというキーで識別できる、よそのエンティティ」</strong>として宣言し、自分が足したいフィールド（<code class="ic">reviews</code>）だけを生やします。</p>
+
+      <div class="code"><div class="top"><span class="fn">reviews/schema.graphql</span><button class="cp">コピー</button></div>
+<pre><code><span class="t-k">extend</span> <span class="t-k">schema</span>
+  <span class="t-d">@link</span>(<span class="t-f">url</span>: <span class="t-s">"https://specs.apollo.dev/federation/v2.3"</span>,
+        <span class="t-f">import</span>: [<span class="t-s">"@key"</span>])
+
+<span class="t-c"># Product は Products サブグラフが「所有」する型。</span>
+<span class="t-c"># Reviews 側では同じ @key で参照し、reviews フィールドだけ足す。</span>
+<span class="t-k">type</span> <span class="t-t">Product</span> <span class="t-d">@key</span>(<span class="t-f">fields</span>: <span class="t-s">"id"</span>) {
+  <span class="t-f">id</span>: <span class="t-t">ID</span>!
+  <span class="t-f">reviews</span>: [<span class="t-t">Review</span>!]!     <span class="t-c"># ★ この型への貢献分</span>
+}
+
+<span class="t-k">type</span> <span class="t-t">Review</span> <span class="t-d">@key</span>(<span class="t-f">fields</span>: <span class="t-s">"id"</span>) {
+  <span class="t-f">id</span>: <span class="t-t">ID</span>!
+  <span class="t-f">rating</span>: <span class="t-t">Int</span>!
+  <span class="t-f">body</span>: <span class="t-t">String</span>!
+}</code></pre></div>
+
+      <figure class="fig">
+        <svg viewBox="0 0 720 210" role="img" aria-label="型が2つのサブグラフに分かれる図">
+          <defs><marker id="ar3" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#877e9c"/></marker></defs>
+          <!-- products contribution -->
+          <rect x="30" y="30" width="300" height="150" rx="12" fill="#d9f3ef" stroke="#0f9d8c" stroke-width="1.4"/>
+          <text x="50" y="56" font-family="Fira Code,monospace" font-size="12" fill="#0a6e6e" font-weight="600">Products サブグラフ</text>
+          <text x="50" y="86" font-family="Fira Code,monospace" font-size="13" fill="#1f1a2e">type Product @key("id") {</text>
+          <text x="68" y="108" font-family="Fira Code,monospace" font-size="13" fill="#5334c4">id  name  price</text>
+          <text x="50" y="130" font-family="Fira Code,monospace" font-size="13" fill="#1f1a2e">}</text>
+          <text x="50" y="162" font-family="Fira Code,monospace" font-size="10.5" fill="#877e9c">基本情報を所有</text>
+          <!-- reviews contribution -->
+          <rect x="390" y="30" width="300" height="150" rx="12" fill="#ece7fd" stroke="#6f4fd8" stroke-width="1.4"/>
+          <text x="410" y="56" font-family="Fira Code,monospace" font-size="12" fill="#5334c4" font-weight="600">Reviews サブグラフ</text>
+          <text x="410" y="86" font-family="Fira Code,monospace" font-size="13" fill="#1f1a2e">type Product @key("id") {</text>
+          <text x="428" y="108" font-family="Fira Code,monospace" font-size="13" fill="#6f4fd8">id  reviews</text>
+          <text x="410" y="130" font-family="Fira Code,monospace" font-size="13" fill="#1f1a2e">}</text>
+          <text x="410" y="162" font-family="Fira Code,monospace" font-size="10.5" fill="#877e9c">reviews を足す</text>
+          <!-- key link -->
+          <line x1="330" y1="100" x2="388" y2="100" stroke="#877e9c" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#ar3)"/>
+          <line x1="388" y1="100" x2="332" y2="100" stroke="#877e9c" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#ar3)"/>
+          <text x="360" y="90" text-anchor="middle" font-family="Fira Code,monospace" font-size="10" fill="#877e9c">id で</text>
+          <text x="360" y="120" text-anchor="middle" font-family="Fira Code,monospace" font-size="10" fill="#877e9c">同一視</text>
+        </svg>
+        <figcaption>同じ @key(id) を持つ Product は、合成後に1つの型へマージされる</figcaption>
+      </figure>
+
+      <div class="call point"><div class="h">● 押さえどころ</div>
+        <p>合成すると、クライアントから見える <code class="ic">Product</code> は <code class="ic">id / name / price / reviews</code> を<strong>すべて持つ1つの型</strong>になる。どのフィールドがどのサブグラフ由来かはルーターだけが知っていて、クライアントは意識しない。<code class="ic">@key</code> は「散らばったピースを縫い合わせる糸」です。</p></div>
+
+      <div class="call tip"><div class="h">◆ 実装のコツ</div>
+        <p><code class="ic">@key</code> のフィールドは複合キーにもできる（<code class="ic">@key(fields: "sku warehouse { id }")</code>）。要は「どのサブグラフからでも同じ実体を一意に特定できる情報」であればよい。DBの主キーというより<strong>サービス間で共有する“身分証”</strong>と捉えると設計しやすい。</p></div>
+    </section>
+
+    <!-- 05 -->
+    <section id="s5">
+      <div class="sec-no">05</div>
+      <h2>参照リゾルバ ― 「idだけ」から実体を取り戻す</h2>
+      <div class="tldr"><div class="lab">一言でいうと</div>
+        <p>ルーターはサブグラフに「idが 42 の Product、あなたの分のフィールドを埋めて」と頼む。これに応えるのが <strong>参照リゾルバ</strong>（<code class="ic">__resolveReference</code>）。key だけの断片を受け取り、実体を返す関数。</p></div>
+
+      <p>04 で Reviews サブグラフは <code class="ic">Product.reviews</code> を持つと宣言しました。でもルーターが Reviews に渡せるのは <strong>「idだけの Product」</strong>です（名前や価格は Products 側の情報なので Reviews は知らない）。この「idだけの断片」から出発して自分の担当フィールドを解決するのが参照リゾルバです。</p>
+
+      <div class="code"><div class="top"><span class="fn">reviews/resolvers.js</span><button class="cp">コピー</button></div>
+<pre><code><span class="t-k">const</span> resolvers = {
+  <span class="t-t">Product</span>: {
+    <span class="t-c">// ★ ルーターから { __typename:"Product", id:"42" } が届く</span>
+    <span class="t-f">__resolveReference</span>(reference) {
+      <span class="t-c">// 参照(key)を元に、このサブグラフでの Product を組み立てる</span>
+      <span class="t-k">return</span> { <span class="t-f">id</span>: reference.id };
+    },
+    <span class="t-c">// その Product に紐づくレビューは Reviews サブグラフの担当</span>
+    <span class="t-f">reviews</span>(product) {
+      <span class="t-k">return</span> db.<span class="t-f">findReviewsByProductId</span>(product.id);
+    },
+  },
+};</code></pre></div>
+
+      <p>裏側では、ルーターは各サブグラフに生えている特別なクエリ <code class="ic">_entities</code> を呼びます。「この representations（keyの断片リスト）に対応する実体をください」という共通の窓口です。</p>
+
+      <div class="code"><div class="top"><span class="fn">ルーターがサブグラフへ投げる内部クエリ（概念）</span><button class="cp">コピー</button></div>
+<pre><code><span class="t-k">query</span>(<span class="t-f">$reps</span>: [<span class="t-t">_Any</span>!]!) {
+  <span class="t-f">_entities</span>(<span class="t-f">representations</span>: <span class="t-f">$reps</span>) {
+    <span class="t-c"># Product として解決し、担当フィールドを取る</span>
+    ... <span class="t-k">on</span> <span class="t-t">Product</span> {
+      <span class="t-f">reviews</span> { <span class="t-f">rating</span> <span class="t-f">body</span> }
+    }
+  }
+}
+
+<span class="t-c"># $reps の中身（representations）= key の断片</span>
+<span class="t-c"># [{ "__typename": "Product", "id": "42" }]</span></code></pre></div>
+
+      <div class="call why"><div class="h">◑ なぜ representation を渡すのか</div>
+        <p>各サブグラフはDBを共有しない。だから「オブジェクトそのもの」は渡せない。渡せるのは <code class="ic">@key</code> で決めた<strong>最小限の身分証（id等）</strong>だけ。参照リゾルバはこの身分証から自分の世界の実体を引き当てる。これがサービスを疎結合に保ったまま型を跨ぐ仕掛けです。</p></div>
+    </section>
+
+    <!-- 06 -->
+    <section id="s6">
+      <div class="sec-no">06</div>
+      <h2>フィールドを跨ぐ ― @external / @requires / @provides</h2>
+      <div class="tldr"><div class="lab">一言でいうと</div>
+        <p>あるサブグラフの計算に「他サブグラフのフィールド」が要ることがある。<code class="ic">@external</code>（よそのフィールドの借り物宣言）＋ <code class="ic">@requires</code>（計算に必要だから取り寄せて）で表現する。<code class="ic">@provides</code> は逆に「ついでに返せる」最適化。</p></div>
+
+      <p>Reviews サブグラフで「送料込み表示のために商品の <code class="ic">price</code> と <code class="ic">weight</code> が要る」ようなケースを考えます。これらは Products サブグラフの持ち物です。そこで <strong>@external</strong> で「これは自分のものではない借り物」と印を付け、<strong>@requires</strong> で「この計算にはそれが要る」と宣言します。</p>
+
+      <div class="code"><div class="top"><span class="fn">reviews/schema.graphql — @requires の例</span><button class="cp">コピー</button></div>
+<pre><code><span class="t-k">extend</span> <span class="t-k">schema</span>
+  <span class="t-d">@link</span>(<span class="t-f">url</span>: <span class="t-s">"https://specs.apollo.dev/federation/v2.3"</span>,
+        <span class="t-f">import</span>: [<span class="t-s">"@key"</span>, <span class="t-s">"@external"</span>, <span class="t-s">"@requires"</span>])
+
+<span class="t-k">type</span> <span class="t-t">Product</span> <span class="t-d">@key</span>(<span class="t-f">fields</span>: <span class="t-s">"id"</span>) {
+  <span class="t-f">id</span>: <span class="t-t">ID</span>!
+  <span class="t-f">price</span>: <span class="t-t">Int</span>! <span class="t-d">@external</span>       <span class="t-c"># Products が持つ。ここでは借り物</span>
+  <span class="t-f">weight</span>: <span class="t-t">Int</span>! <span class="t-d">@external</span>
+  <span class="t-c"># 送料込み価格は price と weight を必要とする</span>
+  <span class="t-f">priceWithShipping</span>: <span class="t-t">Int</span>! <span class="t-d">@requires</span>(<span class="t-f">fields</span>: <span class="t-s">"price weight"</span>)
+}</code></pre></div>
+
+      <p>すると参照リゾルバに渡る representation には、要求したフィールドも同梱されます。ルーターが先に Products から取り寄せて詰めてくれるのです。</p>
+
+      <div class="code"><div class="top"><span class="fn">reviews/resolvers.js — @requires を受ける</span><button class="cp">コピー</button></div>
+<pre><code><span class="t-t">Product</span>: {
+  <span class="t-f">priceWithShipping</span>(product) {
+    <span class="t-c">// product には price, weight が入っている（ルーターが充填済み）</span>
+    <span class="t-k">return</span> product.price + <span class="t-f">shippingFor</span>(product.weight);
+  },
+}</code></pre></div>
+
+      <div class="tbl"><table>
+        <tr><th>ディレクティブ</th><th>意味</th><th>向き</th></tr>
+        <tr><td><code>@external</code></td><td>このフィールドは他サブグラフの持ち物（ここでは借用宣言）</td><td>—</td></tr>
+        <tr><td><code>@requires</code></td><td>自分のフィールド計算に、他サブグラフのフィールドを取り寄せてほしい</td><td>取り寄せる（pull）</td></tr>
+        <tr><td><code>@provides</code></td><td>本来よそ担当のフィールドを、この経路では自分がついでに返せる</td><td>差し出す（push）</td></tr>
+        <tr><td><code>@shareable</code></td><td>同じフィールドを複数サブグラフが返してよい（重複を許可）</td><td>—</td></tr>
+      </table></div>
+
+      <div class="call warn"><div class="h">▲ 注意</div>
+        <p><code class="ic">@requires</code> は便利だが、ルーターに<strong>追加のフェッチ（往復）</strong>を強いる。多用すると「1クエリなのに裏で何度もサブグラフを叩く」状態になりがち。まずは <code class="ic">@key</code> と参照リゾルバで素直に解けないかを考え、<code class="ic">@requires</code> は本当に他所の値が要る計算に絞る。</p></div>
+    </section>
+
+    <!-- 07 -->
+    <section id="s7">
+      <div class="sec-no">07</div>
+      <h2>クエリプラン ― ルーターは1つのクエリをどう捌くか</h2>
+      <div class="tldr"><div class="lab">一言でいうと</div>
+        <p>ルーターはクライアントのクエリを見て、<strong>「どのサブグラフを・どの順で・何を渡して叩くか」の実行計画（クエリプラン）</strong>を立てる。エンティティは <code class="ic">_entities</code> 経由で後段のサブグラフへ橋渡しされる。</p></div>
+
+      <p>クライアントは、商品の名前とレビューを1回のクエリで欲しがります。名前は Products、レビューは Reviews にあるのに、です。</p>
+
+      <div class="code"><div class="top"><span class="fn">client query — 1回で名前もレビューも</span><button class="cp">コピー</button></div>
+<pre><code><span class="t-k">query</span> {
+  <span class="t-f">product</span>(<span class="t-f">id</span>: <span class="t-s">"42"</span>) {
+    <span class="t-f">name</span>          <span class="t-c"># ← Products サブグラフ</span>
+    <span class="t-f">price</span>         <span class="t-c"># ← Products サブグラフ</span>
+    <span class="t-f">reviews</span> {      <span class="t-c"># ← Reviews サブグラフ</span>
+      <span class="t-f">rating</span>
+      <span class="t-f">body</span>
+    }
+  }
+}</code></pre></div>
+
+      <p>ルーターはこれを2段のプランに分解します。</p>
+
+      <figure class="fig">
+        <svg viewBox="0 0 720 280" role="img" aria-label="クエリプランの流れ">
+          <defs><marker id="ar2" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#0f9d8c"/></marker></defs>
+          <!-- step 1 -->
+          <rect x="30" y="30" width="300" height="90" rx="11" fill="#d9f3ef" stroke="#0f9d8c" stroke-width="1.5"/>
+          <text x="50" y="55" font-family="Fira Code,monospace" font-size="12" fill="#0a6e6e" font-weight="600">① Fetch → Products</text>
+          <text x="50" y="78" font-family="Fira Code,monospace" font-size="11.5" fill="#1f1a2e">product(id:"42") {</text>
+          <text x="68" y="96" font-family="Fira Code,monospace" font-size="11.5" fill="#5334c4">id  name  price</text>
+          <text x="50" y="112" font-family="Fira Code,monospace" font-size="11.5" fill="#1f1a2e">}</text>
+          <!-- entity bridge -->
+          <rect x="390" y="45" width="300" height="60" rx="11" fill="#fff" stroke="#877e9c" stroke-width="1.3"/>
+          <text x="540" y="70" text-anchor="middle" font-family="Fira Code,monospace" font-size="11" fill="#544c68">取り出した representation</text>
+          <text x="540" y="90" text-anchor="middle" font-family="Fira Code,monospace" font-size="11" fill="#5334c4">{ __typename:"Product", id:"42" }</text>
+          <!-- step 2 -->
+          <rect x="390" y="160" width="300" height="94" rx="11" fill="#ece7fd" stroke="#6f4fd8" stroke-width="1.5"/>
+          <text x="410" y="185" font-family="Fira Code,monospace" font-size="12" fill="#5334c4" font-weight="600">② Fetch → Reviews (_entities)</text>
+          <text x="410" y="208" font-family="Fira Code,monospace" font-size="11.5" fill="#1f1a2e">_entities([rep]) {</text>
+          <text x="428" y="226" font-family="Fira Code,monospace" font-size="11.5" fill="#6f4fd8">... on Product { reviews }</text>
+          <text x="410" y="244" font-family="Fira Code,monospace" font-size="11.5" fill="#1f1a2e">}</text>
+          <!-- arrows -->
+          <line x1="330" y1="75" x2="388" y2="75" stroke="#877e9c" stroke-width="1.5" marker-end="url(#ar2)"/>
+          <line x1="540" y1="105" x2="540" y2="156" stroke="#0f9d8c" stroke-width="1.8" marker-end="url(#ar2)"/>
+          <text x="360" y="66" text-anchor="middle" font-family="Fira Code,monospace" font-size="9.5" fill="#877e9c">id を抽出</text>
+          <text x="558" y="135" font-family="Fira Code,monospace" font-size="9.5" fill="#877e9c">id を渡す</text>
+        </svg>
+        <figcaption>① 所有元から実体＋keyを取り、② そのkeyを _entities で後段へ橋渡しする</figcaption>
+      </figure>
+
+      <ol>
+        <li><strong>Fetch to Products</strong>: <code class="ic">product(id:"42")</code> を叩き、<code class="ic">name / price</code> と、後段で使う <code class="ic">id</code>（@key）を取る。</li>
+        <li><strong>Fetch to Reviews</strong>: 取れた <code class="ic">id</code> を <code class="ic">representation</code> に詰め、<code class="ic">_entities</code> 経由で <code class="ic">reviews</code> を解決する（＝ 05 の参照リゾルバが動く）。</li>
+        <li><strong>Merge</strong>: 2つの結果を1つの <code class="ic">Product</code> オブジェクトに合流させ、クライアントへ返す。</li>
+      </ol>
+
+      <div class="call tip"><div class="h">◆ 実装のコツ</div>
+        <p>Apollo Router は <code class="ic">?query planning</code> やトレースでこのプランを可視化できる。「なぜこのクエリが遅いのか」を調べるとき、<strong>何段のフェッチに分解されたか／同じサブグラフを何度叩いたか</strong>を見るのが第一歩。スキーマの切り方がそのまま往復回数に効く。</p></div>
+
+      <div class="call danger"><div class="h">■ 落とし穴（N+1の再来）</div>
+        <p>後段サブグラフの参照リゾルバが1件ずつDBを叩くと、リスト解決で N+1 が起きる。<code class="ic">_entities</code> は <strong>representations を配列で渡す</strong>設計になっているので、参照リゾルバ側は <strong>DataLoader 等でまとめて引く</strong>のが定石。「1回のクエリ」でも内部の効率は自分で守る必要がある。</p></div>
+    </section>
+
+    <!-- 08 -->
+    <section id="s8">
+      <div class="sec-no">08</div>
+      <h2>合成（composition）とスキーマチェック</h2>
+      <div class="tldr"><div class="lab">一言でいうと</div>
+        <p>各サブグラフのSDLを集めて1枚のスーパーグラフに<strong>合成</strong>する。矛盾（型の食い違い・keyの欠落など）があれば合成が<strong>失敗</strong>する。これがデプロイ前の安全網になる。</p></div>
+
+      <p>スーパーグラフは手で書きません。各サブグラフのスキーマを入力に、合成ツールが機械的に生成します。ローカルなら <code class="ic">rover</code> CLI が典型です。</p>
+
+      <div class="code"><div class="top"><span class="fn">$ 合成をローカルで試す（rover）</span><button class="cp">コピー</button></div>
+<pre><code><span class="t-c"># 各サブグラフのURL/スキーマを列挙した設定から合成</span>
+$ rover supergraph compose --config ./supergraph.yaml &gt; supergraph.graphql
+
+<span class="t-c"># 生成された supergraph.graphql をルーターに食わせる</span>
+$ ./router --supergraph supergraph.graphql</code></pre></div>
+
+      <p>合成の価値は「1枚にまとまる」ことだけではありません。<strong>合成時に整合性を検証してくれる</strong>のが大きい。</p>
+
+      <div class="cards">
+        <div class="cd"><div class="ti"><span class="dot" style="background:#0f9d8c"></span>型の突き合わせ</div>
+          <p>同じ <code>Product</code> を複数サブグラフが定義しても、フィールド型が食い違えば合成エラー。</p></div>
+        <div class="cd"><div class="ti"><span class="dot" style="background:#0f9d8c"></span>@key の検証</div>
+          <p>エンティティに <code>@key</code> が無い／参照リゾルバが無いと解決できないため弾かれる。</p></div>
+        <div class="cd"><div class="ti"><span class="dot" style="background:#6f4fd8"></span>破壊的変更の検出</div>
+          <p>スキーマチェックで「他サブグラフやクライアントを壊す変更」をデプロイ前に警告できる。</p></div>
+      </div>
+
+      <div class="call point"><div class="h">● 押さえどころ</div>
+        <p>本番運用では、合成結果を <strong>スキーマレジストリ</strong>（Apollo GraphOS など）で一元管理し、CIで <code class="ic">rover subgraph check</code> を回すのが定番。各チームが独立に出す変更を、合成の段階で「全体として壊れないか」機械的に守る ―― これが分割開発を安全にする土台です。</p></div>
+    </section>
+
+    <!-- 09 -->
+    <section id="s9">
+      <div class="sec-no">09</div>
+      <h2>いつ使うか／他の手段との比較</h2>
+      <div class="tldr"><div class="lab">一言でいうと</div>
+        <p>Federation は「大きな組織で、複数チームが1枚のグラフを分担する」ときに効く。小さなアプリには過剰。スキーマスティッチングの後継的な標準解でもある。</p></div>
+
+      <div class="tbl"><table>
+        <tr><th>手段</th><th>考え方</th><th>向き・不向き</th></tr>
+        <tr><td><strong>モノリシック GraphQL</strong></td><td>1サーバに全型・全リゾルバ</td><td>小〜中規模に最適。チームが少なければこれで十分</td></tr>
+        <tr><td><strong>スキーマスティッチング</strong></td><td>ゲートウェイ側で手続き的にスキーマを繋ぐ（旧来手法）</td><td>柔軟だが繋ぎ込みロジックがゲートウェイに集中し重い</td></tr>
+        <tr><td><strong>Federation</strong></td><td>各サブグラフが宣言的に貢献、合成は機械任せ</td><td>多チーム・多サービスで所有権を分けたい大規模向け</td></tr>
+      </table></div>
+
+      <div class="call why"><div class="h">◑ Federation が“宣言的”な意味</div>
+        <p>スティッチングは「グラフの繋ぎ方」をゲートウェイに手で書く。Federation は各サブグラフが <code class="ic">@key</code> 等のディレクティブで<strong>「自分はこう繋がる」と宣言</strong>し、繋ぎ方は合成が導出する。繋ぎ込みの知識がゲートウェイに集中せず、各チームのスキーマに分散する ―― これが独立性の鍵。</p></div>
+
+      <div class="call warn"><div class="h">▲ 注意 ― 銀の弾丸ではない</div>
+        <p>Federation はルーター・合成・レジストリ・分散トレースといった<strong>運用の重さ</strong>を持ち込む。チームが1〜2個で1つのサーバに収まるなら、まずモノリシックなGraphQLで始め、組織とグラフが育って「デプロイの奪い合い（01）」が現実の痛みになってから分割を検討する ―― のが健全な順序。</p></div>
+    </section>
+
+    <!-- 10 -->
+    <section id="s10">
+      <div class="sec-no">10</div>
+      <h2>よくある落とし穴</h2>
+      <div class="cards">
+        <div class="cd"><div class="ti"><span class="dot" style="background:#cf3b2c"></span>参照リゾルバの N+1</div>
+          <p>後段サブグラフで1件ずつDBを叩く。<code>_entities</code> は配列で来るので DataLoader でまとめる。</p></div>
+        <div class="cd"><div class="ti"><span class="dot" style="background:#cf3b2c"></span>@key の付け忘れ</div>
+          <p>跨いで参照したい型に <code>@key</code> が無いと合成で解決できず失敗する。エンティティには必須。</p></div>
+        <div class="cd"><div class="ti"><span class="dot" style="background:#c98a14"></span>@requires の乱用</div>
+          <p>他所のフィールドを気軽に要求すると往復が増える。まず素直に解けないか考える。</p></div>
+        <div class="cd"><div class="ti"><span class="dot" style="background:#c98a14"></span>スーパーグラフを手で書く</div>
+          <p>スーパーグラフは合成の産物。手編集せず、サブグラフのSDLを直して再合成する。</p></div>
+        <div class="cd"><div class="ti"><span class="dot" style="background:#6f4fd8"></span>型の重複と @shareable 忘れ</div>
+          <p>複数サブグラフが同じフィールドを返すなら <code>@shareable</code> が要る。無いと合成が衝突を嫌う。</p></div>
+        <div class="cd"><div class="ti"><span class="dot" style="background:#6f4fd8"></span>境界を DB で切る</div>
+          <p>テーブルではなく<strong>ドメイン/所有権</strong>でサブグラフを分ける。切り方が往復回数に直結する。</p></div>
+      </div>
+    </section>
+
+    <!-- 11 cheat -->
+    <section id="s11">
+      <div class="sec-no">11</div>
+      <h2>チートシート</h2>
+      <div class="cheat">
+        <h3>登場人物</h3>
+        <ul>
+          <li><b>サブグラフ</b> = 1サービスの小さなGraphQL。自分の型とリゾルバを持つ</li>
+          <li><b>スーパーグラフ</b> = 全サブグラフを合成した1枚の設計図（機械生成）</li>
+          <li><b>ルーター</b> = スーパーグラフを読み、クエリを分解・振り分け・合流させる</li>
+        </ul>
+        <h3 style="margin-top:18px">主要ディレクティブ</h3>
+        <ul>
+          <li><code>@key(fields:"id")</code> ― この型はエンティティ。idで一意識別＝跨いで縫える</li>
+          <li><code>@external</code> ― このフィールドは他サブグラフの持ち物（借用）</li>
+          <li><code>@requires(fields)</code> ― 自分の計算に他所のフィールドを取り寄せる</li>
+          <li><code>@provides(fields)</code> ― この経路ではよそのフィールドもついでに返せる</li>
+          <li><code>@shareable</code> ― 同じフィールドを複数サブグラフが返してよい</li>
+        </ul>
+        <h3 style="margin-top:18px">解決の流れ</h3>
+        <ul>
+          <li>ルーターがクエリを <b>クエリプラン</b>に分解</li>
+          <li>所有元から実体＋<b>key</b>を取得 → <code>representation</code>({__typename, key})を作る</li>
+          <li>後段サブグラフの <code>_entities</code> へ渡し、<code>__resolveReference</code> が実体を復元</li>
+          <li>結果を <b>merge</b> して1つのオブジェクトで返す</li>
+        </ul>
+        <h3 style="margin-top:18px">運用</h3>
+        <ul>
+          <li>合成は <code>rover supergraph compose</code>。矛盾は合成エラーで止まる</li>
+          <li>CIで <code>rover subgraph check</code> → 破壊的変更をデプロイ前に検出</li>
+          <li>後段リゾルバは <b>DataLoader</b> で N+1 を潰す</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 12 glossary -->
+    <section id="s12">
+      <div class="sec-no">12</div>
+      <h2>用語集</h2>
+      <dl class="gloss">
+        <div><dt>サブグラフ (subgraph)</dt><dd>Federation に参加する個々のGraphQLサービス。自分の型・フィールド・リゾルバを持つ。</dd></div>
+        <div><dt>スーパーグラフ (supergraph)</dt><dd>全サブグラフのスキーマを合成して得られる、1枚の統合スキーマ（設計図）。</dd></div>
+        <div><dt>ルーター / ゲートウェイ</dt><dd>スーパーグラフを読み込み、クエリを分解して各サブグラフに振り分け、結果を束ねる中継役。</dd></div>
+        <div><dt>エンティティ (entity)</dt><dd><code>@key</code> を持つ型。複数サブグラフが分担して所有・拡張できる。</dd></div>
+        <div><dt>@key</dt><dd>型を一意に識別するフィールドの宣言。サブグラフ間で同じ実体を突き合わせる糸。</dd></div>
+        <div><dt>参照リゾルバ (__resolveReference)</dt><dd>key の断片（representation）から、そのサブグラフ内の実体を復元する関数。</dd></div>
+        <div><dt>representation</dt><dd><code>{ __typename, key... }</code> の形をした、実体の“身分証”。ルーターがサブグラフ間を橋渡しする単位。</dd></div>
+        <div><dt>_entities</dt><dd>各サブグラフが自動で持つクエリ。representations を受け取り対応する実体を返す共通窓口。</dd></div>
+        <div><dt>クエリプラン (query plan)</dt><dd>ルーターが立てる実行計画。どのサブグラフを・どの順で・何を渡して叩くか。</dd></div>
+        <div><dt>合成 (composition)</dt><dd>サブグラフのSDLからスーパーグラフを生成する処理。整合性検証も兼ねる。</dd></div>
+      </dl>
+    </section>
+
+    <footer>
+      <p class="note">※ 本記事は Apollo Federation（v2）の公式ドキュメントを学習用に噛み砕いたものです。スキーマ例・コード・クエリプランは概念を示す簡略版で、ディレクティブの版や実装（Apollo Router / gqlgen federation 等）により細部は変わりえます。正確な定義・最新仕様は <a class="ext" href="https://www.apollographql.com/docs/federation/" target="_blank" rel="noopener">Apollo Federation 公式ドキュメント</a> を参照してください。</p>
+    </footer>
+  </main>
+</div>
+
+<a href="#" id="top" aria-label="トップへ戻る">↑</a>
+
+<script>
+/* TOC build */
+const secs=[...document.querySelectorAll('main section')];
+const tl=document.getElementById('toclist');
+tl.innerHTML=secs.map(s=>{
+  const no=s.querySelector('.sec-no').textContent;
+  const t=s.querySelector('h2').textContent;
+  return `<a href="#${s.id}"><span class="n">${no}</span><span>${t}</span></a>`;
+}).join('');
+const links=[...tl.querySelectorAll('a')];
+
+/* scroll spy */
+const spy=new IntersectionObserver(es=>{
+  es.forEach(e=>{
+    if(e.isIntersecting){
+      links.forEach(l=>l.classList.remove('on'));
+      const a=links.find(l=>l.getAttribute('href')==='#'+e.target.id);
+      if(a)a.classList.add('on');
+    }
+  });
+},{rootMargin:'-15% 0px -70% 0px'});
+secs.forEach(s=>spy.observe(s));
+
+/* progress bar + back to top */
+const bar=document.getElementById('bar'),topBtn=document.getElementById('top');
+function onScroll(){
+  const h=document.documentElement;
+  const sc=h.scrollTop/(h.scrollHeight-h.clientHeight);
+  bar.style.width=(sc*100)+'%';
+  topBtn.classList.toggle('show',h.scrollTop>500);
+}
+document.addEventListener('scroll',onScroll,{passive:true});onScroll();
+
+/* copy buttons */
+document.querySelectorAll('.code').forEach(box=>{
+  const btn=box.querySelector('.cp'),code=box.querySelector('code');
+  btn.addEventListener('click',()=>{
+    navigator.clipboard.writeText(code.innerText).then(()=>{
+      const o=btn.textContent;btn.textContent='コピー済';
+      setTimeout(()=>btn.textContent=o,1400);
+    });
+  });
+});
+</script>
+</body>
+</html>
