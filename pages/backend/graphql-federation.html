@@ -165,13 +165,13 @@ footer .note{font-family:var(--mono);font-size:11.5px;line-height:1.7;}
 
       <p>GraphQLの最大の魅力は、クライアントが <strong>1つのエンドポイント</strong>に対して欲しいものを宣言的に問い合わせられることです。ユーザー・商品・レビューがまたがるデータも、1回のクエリで自然に取れます。</p>
 
-      <p>ところが組織が大きくなると、この「1つのグラフ」を<strong>1つのサーバ＝1つのスキーマ＝1つのデプロイ</strong>で支えるのが辛くなります。</p>
+      <p>ところが組織が大きくなると、この「1つのグラフ」を<strong>1つのサーバ＝1つのスキーマ＝1つのデプロイ</strong>で支え続けるのが次第に苦しくなります。</p>
 
       <div class="cards">
         <div class="cd"><div class="ti"><span class="dot" style="background:#cf3b2c"></span>デプロイの奪い合い</div>
           <p>全チームが同じスキーマファイル・同じサーバに相乗り。誰かのマージ待ち・リリース調整が常態化する。</p></div>
         <div class="cd"><div class="ti"><span class="dot" style="background:#cf3b2c"></span>所有権が曖昧</div>
-          <p><code>User</code>型はどのチームのもの？ フィールドが増えるたびに責任範囲が滲む。</p></div>
+          <p><code>User</code>型はどのチームのもの？ フィールドが増えるたびに責任の境界が曖昧になる。</p></div>
         <div class="cd"><div class="ti"><span class="dot" style="background:#c98a14"></span>スケールの粒度が粗い</div>
           <p>レビュー機能だけ負荷が高くても、モノリス全体をスケールするしかない。</p></div>
       </div>
@@ -263,7 +263,7 @@ footer .note{font-family:var(--mono);font-size:11.5px;line-height:1.7;}
       <p>これはほとんど「ただのGraphQLスキーマ」です。違いは <code class="ic">Product</code> に付いた <code class="ic">@key(fields: "id")</code> の一行だけ。この一行が Federation の心臓部なので、次の節で丁寧に見ます。</p>
 
       <div class="call tip"><div class="h">◆ 補足</div>
-        <p>各サブグラフは、ルーターと会話するための特別なクエリ <code class="ic">_service { sdl }</code> と <code class="ic">_entities(...)</code> を自動で持つ（フレームワークが生やす）。自分で書く必要はないが、「裏でこの2つが動いている」と知っておくと 07 のクエリプランが腑に落ちる。</p></div>
+        <p>各サブグラフは、ルーターとやり取りするための特別なクエリ <code class="ic">_service { sdl }</code> と <code class="ic">_entities(...)</code> を備える（フレームワークが自動で用意する）。自分で書く必要はないが、「裏でこの2つが動いている」と知っておくと 07 のクエリプランが腑に落ちる。</p></div>
     </section>
 
     <!-- 04 -->
@@ -275,7 +275,7 @@ footer .note{font-family:var(--mono);font-size:11.5px;line-height:1.7;}
 
       <p>Federation の本質は「1つの型を複数サービスで分けて持てる」ことです。たとえば <code class="ic">Product</code> の基本情報は Products サービスに、レビューは Reviews サービスにあります。両者はどうやって「同じ商品」だと分かるのか？ ―― その答えが <strong>@key</strong> です。</p>
 
-      <p>Reviews サブグラフは、<code class="ic">Product</code> 型を <strong>「idというキーで識別できる、よそのエンティティ」</strong>として宣言し、自分が足したいフィールド（<code class="ic">reviews</code>）だけを生やします。</p>
+      <p>Reviews サブグラフは、<code class="ic">Product</code> 型を <strong>「idというキーで識別できる、他サービス由来のエンティティ」</strong>として宣言し、自分が担当するフィールド（<code class="ic">reviews</code>）だけを追加します。</p>
 
       <div class="code"><div class="top"><span class="fn">reviews/schema.graphql</span><button class="cp">コピー</button></div>
 <pre><code><span class="t-k">extend</span> <span class="t-k">schema</span>
@@ -333,7 +333,7 @@ footer .note{font-family:var(--mono);font-size:11.5px;line-height:1.7;}
       <div class="sec-no">05</div>
       <h2>参照リゾルバ ― 「idだけ」から実体を取り戻す</h2>
       <div class="tldr"><div class="lab">一言でいうと</div>
-        <p>ルーターはサブグラフに「idが 42 の Product、あなたの分のフィールドを埋めて」と頼む。これに応えるのが <strong>参照リゾルバ</strong>（<code class="ic">__resolveReference</code>）。key だけの断片を受け取り、実体を返す関数。</p></div>
+        <p>ルーターはサブグラフに「idが 42 の Product について、あなたが担当するフィールドを埋めてほしい」と頼む。これに応えるのが <strong>参照リゾルバ</strong>（<code class="ic">__resolveReference</code>）。key だけの断片を受け取り、実体を返す関数です。</p></div>
 
       <p>04 で Reviews サブグラフは <code class="ic">Product.reviews</code> を持つと宣言しました。でもルーターが Reviews に渡せるのは <strong>「idだけの Product」</strong>です（名前や価格は Products 側の情報なので Reviews は知らない）。この「idだけの断片」から出発して自分の担当フィールドを解決するのが参照リゾルバです。</p>
 
@@ -352,7 +352,7 @@ footer .note{font-family:var(--mono);font-size:11.5px;line-height:1.7;}
   },
 };</code></pre></div>
 
-      <p>裏側では、ルーターは各サブグラフに生えている特別なクエリ <code class="ic">_entities</code> を呼びます。「この representations（keyの断片リスト）に対応する実体をください」という共通の窓口です。</p>
+      <p>裏側では、ルーターは各サブグラフが備える特別なクエリ <code class="ic">_entities</code> を呼び出します。「この representations（keyの断片リスト）に対応する実体を返してほしい」と頼むための、共通の窓口です。</p>
 
       <div class="code"><div class="top"><span class="fn">ルーターがサブグラフへ投げる内部クエリ（概念）</span><button class="cp">コピー</button></div>
 <pre><code><span class="t-k">query</span>(<span class="t-f">$reps</span>: [<span class="t-t">_Any</span>!]!) {
@@ -368,7 +368,7 @@ footer .note{font-family:var(--mono);font-size:11.5px;line-height:1.7;}
 <span class="t-c"># [{ "__typename": "Product", "id": "42" }]</span></code></pre></div>
 
       <div class="call why"><div class="h">◑ なぜ representation を渡すのか</div>
-        <p>各サブグラフはDBを共有しない。だから「オブジェクトそのもの」は渡せない。渡せるのは <code class="ic">@key</code> で決めた<strong>最小限の身分証（id等）</strong>だけ。参照リゾルバはこの身分証から自分の世界の実体を引き当てる。これがサービスを疎結合に保ったまま型を跨ぐ仕掛けです。</p></div>
+        <p>各サブグラフはDBを共有しない。だから「オブジェクトそのもの」は渡せない。渡せるのは <code class="ic">@key</code> で決めた<strong>最小限の身分証（id等）</strong>だけ。参照リゾルバは、この身分証を手がかりに自分のサブグラフ内の実体を引き当てる。これが、サービスを疎結合に保ったまま型を跨ぐための仕掛けです。</p></div>
     </section>
 
     <!-- 06 -->
@@ -422,7 +422,7 @@ footer .note{font-family:var(--mono);font-size:11.5px;line-height:1.7;}
       <div class="tldr"><div class="lab">一言でいうと</div>
         <p>ルーターはクライアントのクエリを見て、<strong>「どのサブグラフを・どの順で・何を渡して叩くか」の実行計画（クエリプラン）</strong>を立てる。エンティティは <code class="ic">_entities</code> 経由で後段のサブグラフへ橋渡しされる。</p></div>
 
-      <p>クライアントは、商品の名前とレビューを1回のクエリで欲しがります。名前は Products、レビューは Reviews にあるのに、です。</p>
+      <p>クライアントは、商品の名前とレビューを1回のクエリでまとめて取得したいとします。ところが名前は Products、レビューは Reviews と、両者は別々のサブグラフに散っています。</p>
 
       <div class="code"><div class="top"><span class="fn">client query — 1回で名前もレビューも</span><button class="cp">コピー</button></div>
 <pre><code><span class="t-k">query</span> {
@@ -473,7 +473,7 @@ footer .note{font-family:var(--mono);font-size:11.5px;line-height:1.7;}
       </ol>
 
       <div class="call tip"><div class="h">◆ 実装のコツ</div>
-        <p>Apollo Router は <code class="ic">?query planning</code> やトレースでこのプランを可視化できる。「なぜこのクエリが遅いのか」を調べるとき、<strong>何段のフェッチに分解されたか／同じサブグラフを何度叩いたか</strong>を見るのが第一歩。スキーマの切り方がそのまま往復回数に効く。</p></div>
+        <p>クエリプランは、Apollo Sandbox のクエリプラン表示や、ルーターが出力するトレースから確認できる。「なぜこのクエリが遅いのか」を調べるとき、<strong>何段のフェッチに分解されたか／同じサブグラフを何度叩いたか</strong>を見るのが第一歩。スキーマの切り方がそのまま往復回数に効く。</p></div>
 
       <div class="call danger"><div class="h">■ 落とし穴（N+1の再来）</div>
         <p>後段サブグラフの参照リゾルバが1件ずつDBを叩くと、リスト解決で N+1 が起きる。<code class="ic">_entities</code> は <strong>representations を配列で渡す</strong>設計になっているので、参照リゾルバ側は <strong>DataLoader 等でまとめて引く</strong>のが定石。「1回のクエリ」でも内部の効率は自分で守る必要がある。</p></div>
@@ -545,7 +545,7 @@ $ ./router --supergraph supergraph.graphql</code></pre></div>
         <div class="cd"><div class="ti"><span class="dot" style="background:#c98a14"></span>スーパーグラフを手で書く</div>
           <p>スーパーグラフは合成の産物。手編集せず、サブグラフのSDLを直して再合成する。</p></div>
         <div class="cd"><div class="ti"><span class="dot" style="background:#6f4fd8"></span>型の重複と @shareable 忘れ</div>
-          <p>複数サブグラフが同じフィールドを返すなら <code>@shareable</code> が要る。無いと合成が衝突を嫌う。</p></div>
+          <p>複数サブグラフが同じフィールドを返すなら <code>@shareable</code> が要る。無いとフィールドの衝突とみなされ合成に失敗する。</p></div>
         <div class="cd"><div class="ti"><span class="dot" style="background:#6f4fd8"></span>境界を DB で切る</div>
           <p>テーブルではなく<strong>ドメイン/所有権</strong>でサブグラフを分ける。切り方が往復回数に直結する。</p></div>
       </div>
